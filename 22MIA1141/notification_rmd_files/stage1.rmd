@@ -1,0 +1,247 @@
+# Stage 1
+````rmd
+---
+title: "Stage 1 - Notification REST API Design"
+author: "Backend Evaluation"
+output: html_document
+---
+
+# Stage 1 — Notification REST API Design
+
+## Objective
+
+Design REST APIs for a campus notification platform where students receive:
+
+- Placement notifications
+- Event notifications
+- Result notifications
+- Real-time updates
+- Read/unread tracking
+
+The backend exposes REST APIs for the frontend application.
+
+---
+
+# Core Features
+
+The notification system supports:
+
+1. Fetch notifications
+2. Mark notification as read
+3. Mark all notifications as read
+4. Create notification
+5. Push real-time notifications
+6. Filter notifications
+7. Priority inbox
+
+---
+
+# Authentication
+
+For this evaluation, users are assumed to already be authenticated.
+
+All APIs include:
+
+```http
+Authorization: Bearer <token>
+Content-Type: application/json
+````
+
+---
+
+# API 1 — Fetch Notifications
+
+## Endpoint
+
+```http
+GET /api/v1/notifications
+```
+
+## Query Parameters
+
+| Parameter  | Description             |
+| ---------- | ----------------------- |
+| page       | Page number             |
+| limit      | Number of notifications |
+| type       | Placement/Event/Result  |
+| unreadOnly | true/false              |
+
+## Example Request
+
+```http
+GET /api/v1/notifications?page=1&limit=20&unreadOnly=true
+```
+
+## Response
+
+```json
+{
+  "notifications": [
+    {
+      "id": "n101",
+      "type": "Placement",
+      "message": "Amazon shortlisted students",
+      "isRead": false,
+      "createdAt": "2026-05-12T10:20:00Z"
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 200
+}
+```
+
+---
+
+# API 2 — Mark Notification as Read
+
+## Endpoint
+
+```http
+PATCH /api/v1/notifications/{id}/read
+```
+
+## Response
+
+```json
+{
+  "message": "Notification marked as read"
+}
+```
+
+---
+
+# API 3 — Mark All Notifications as Read
+
+## Endpoint
+
+```http
+PATCH /api/v1/notifications/read-all
+```
+
+## Response
+
+```json
+{
+  "message": "All notifications marked as read"
+}
+```
+
+---
+
+# API 4 — Create Notification
+
+## Endpoint
+
+```http
+POST /api/v1/notifications
+```
+
+## Request Body
+
+```json
+{
+  "type": "Placement",
+  "message": "Microsoft test scheduled",
+  "studentIds": [101, 102, 103]
+}
+```
+
+## Response
+
+```json
+{
+  "message": "Notification created successfully"
+}
+```
+
+---
+
+# API 5 — Priority Inbox
+
+## Endpoint
+
+```http
+GET /api/v1/notifications/priority
+```
+
+## Response
+
+```json
+{
+  "notifications": [
+    {
+      "id": "n201",
+      "type": "Placement",
+      "message": "Google interview round",
+      "priorityScore": 9834
+    }
+  ]
+}
+```
+
+---
+
+# Real-Time Notification Design
+
+The system uses WebSockets for real-time communication.
+
+## Flow
+
+1. Frontend establishes WebSocket connection
+2. Backend pushes notifications instantly
+3. Student receives notification without page refresh
+
+---
+
+# Why WebSockets?
+
+## Advantages
+
+* Real-time updates
+* Low latency
+* Full duplex communication
+* Better user experience
+
+## Disadvantages
+
+* Persistent connection overhead
+* More memory usage
+* Slightly complex scaling
+
+---
+
+# Logging Strategy
+
+Every major backend operation logs:
+
+* API calls
+* Validation errors
+* Database failures
+* Notification delivery status
+* Queue failures
+* Retry attempts
+
+## Example
+
+```python
+Log("backend", "info", "controller", "Fetching notifications")
+```
+
+---
+
+# Conclusion
+
+The designed REST API architecture provides:
+
+* Scalable notification delivery
+* Real-time updates
+* Efficient unread tracking
+* Priority inbox support
+* Production-grade logging integration
+
+The system is suitable for large-scale university notification platforms.
+
+```
+```
+

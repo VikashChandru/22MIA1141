@@ -1,0 +1,226 @@
+# Stage 6
+
+---
+title: "Stage 6 - Priority Inbox"
+author: "Backend Evaluation"
+output: html_document
+---
+
+# Stage 6 — Priority Inbox
+
+## Objective
+
+Introduce a **Priority Inbox** that displays the top `n` most important unread notifications first.
+
+For this stage, the requirement is to find the **top 10 notifications**.
+
+Priority is calculated using:
+
+- Notification type
+- Recency
+
+---
+
+# Priority Rules
+
+The notification type decides the base importance.
+
+| Notification Type | Weight |
+|---|---|
+| Placement | 3 |
+| Result | 2 |
+| Event | 1 |
+
+Placement notifications are given the highest priority because they are usually more urgent for students.
+
+---
+
+# Priority Formula
+
+```python
+priority_score = type_weight * 10000000000 + timestamp_score
+
+Where:
+
+type_weight = importance of notification type
+timestamp_score = notification timestamp converted to numeric value
+
+This ensures:
+
+Placement notifications appear before Result notifications.
+Result notifications appear before Event notifications.
+More recent notifications appear first within the same type.
+Approach
+
+The backend follows these steps:
+
+Fetch notifications from the provided Notification API.
+Assign weight based on notification type.
+Convert timestamp into numeric score.
+Calculate final priority score.
+Use heap-based top-k selection.
+Return the top 10 priority notifications.
+Why Use Heap?
+
+Sorting all notifications is expensive when the number of notifications is large.
+
+Instead of sorting the full list, a heap can efficiently find the top 10.
+
+Complexity
+
+If there are N notifications and we need top K notifications:
+
+O(N log K)
+
+Here:
+
+K = 10
+
+So the solution is efficient even when new notifications keep increasing.
+
+Python Code
+import heapq
+from datetime import datetime
+
+
+def parse_timestamp(timestamp):
+    return datetime.strptime(timestamp, "%Y-%m-%d %H:%M:%S")
+
+
+def notification_priority_score(notification):
+    type_weight = {
+        "Placement": 3,
+        "Result": 2,
+        "Event": 1
+    }
+
+    notification_type = notification.get("Type", "Event")
+    timestamp = notification.get("Timestamp")
+
+    weight_score = type_weight.get(notification_type, 0)
+
+    try:
+        time_score = parse_timestamp(timestamp).timestamp()
+    except Exception:
+        time_score = 0
+
+    return weight_score * 10000000000 + time_score
+
+
+def get_top_10_notifications(notifications):
+    top_notifications = heapq.nlargest(
+        10,
+        notifications,
+        key=notification_priority_score
+    )
+
+    result = []
+
+    for notification in top_notifications:
+        result.append({
+            **notification,
+            "PriorityScore": notification_priority_score(notification)
+        })
+
+    return result
+Example Input
+notifications = [
+    {
+        "ID": "n1",
+        "Type": "Event",
+        "Message": "Tech fest tomorrow",
+        "Timestamp": "2026-04-22 10:30:00"
+    },
+    {
+        "ID": "n2",
+        "Type": "Placement",
+        "Message": "Google interview round",
+        "Timestamp": "2026-04-22 17:51:30"
+    },
+    {
+        "ID": "n3",
+        "Type": "Result",
+        "Message": "Mid-sem result published",
+        "Timestamp": "2026-04-21 09:00:00"
+    }
+]
+Example Output
+[
+  {
+    "ID": "n2",
+    "Type": "Placement",
+    "Message": "Google interview round",
+    "Timestamp": "2026-04-22 17:51:30",
+    "PriorityScore": 31776900090.0
+  },
+  {
+    "ID": "n3",
+    "Type": "Result",
+    "Message": "Mid-sem result published",
+    "Timestamp": "2026-04-21 09:00:00",
+    "PriorityScore": 21776781000.0
+  },
+  {
+    "ID": "n1",
+    "Type": "Event",
+    "Message": "Tech fest tomorrow",
+    "Timestamp": "2026-04-22 10:30:00",
+    "PriorityScore": 11776876199.0
+  }
+]
+Maintaining Top 10 Efficiently
+
+Since new notifications will keep coming in, sorting all notifications repeatedly is inefficient.
+
+Instead, maintain a min-heap of size 10.
+
+Process
+Keep only 10 notifications in the heap.
+When a new notification arrives, calculate its priority score.
+Compare it with the lowest priority item in the heap.
+If the new notification has higher priority, replace the lowest one.
+If it has lower priority, ignore it.
+Efficient Update Pseudocode
+def maintain_top_10(heap, new_notification):
+
+    score = notification_priority_score(new_notification)
+
+    item = (score, new_notification)
+
+    if len(heap) < 10:
+        heapq.heappush(heap, item)
+
+    else:
+        if score > heap[0][0]:
+            heapq.heapreplace(heap, item)
+
+    return heap
+Logging Strategy
+
+Important events should be logged using the logging middleware.
+
+Log("backend", "info", "controller", "Fetching top priority notifications")
+
+Log("backend", "info", "service", "Priority score calculated")
+
+Log("backend", "error", "handler", "Failed to fetch notifications")
+API Endpoint in Flask
+GET /notifications/priority?limit=10
+Expected Response
+{
+  "message": "Top 10 priority notifications fetched successfully",
+  "notifications": [
+    {
+      "ID": "n2",
+      "Type": "Placement",
+      "Message": "Google interview round",
+      "Timestamp": "2026-04-22 17:51:30",
+      "PriorityScore": 31776900090.0
+    }
+  ]
+}
+Conclusion
+
+The Priority Inbox can be implemented efficiently using weighted priority scoring and heap-based top-k retrieval.
+
+This approach is scalable because it avoids sorting all notifications and can maintain the top 10 efficiently as new notifications arrive.

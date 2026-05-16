@@ -1,0 +1,72 @@
+[
+    {
+        "ID": "a573b881-314e-41fe-a8c4-5ce2553f072c",
+        "Type": "Placement",
+        "Message": "Marvell Technology Inc. hiring",
+        "Timestamp": "2026-05-16 11:14:25",
+        "PriorityScore": 31778910265.0
+    },
+    {
+        "ID": "337c10cf-6158-4e97-8d46-b4d05e8bb8d4",
+        "Type": "Placement",
+        "Message": "Microsoft Corporation hiring",
+        "Timestamp": "2026-05-16 10:41:18",
+        "PriorityScore": 31778908278.0
+    },
+    {
+        "ID": "5746f493-ec4d-4b73-9437-f652675a3526",
+        "Type": "Placement",
+        "Message": "Visa Inc. hiring",
+        "Timestamp": "2026-05-16 09:13:52",
+        "PriorityScore": 31778903032.0
+    },
+    {
+        "ID": "9ee69218-8665-4aa0-bfca-167507974efb",
+        "Type": "Placement",
+        "Message": "CSX Corporation hiring",
+        "Timestamp": "2026-05-15 13:12:46",
+        "PriorityScore": 31778830966.0
+    },
+    {
+        "ID": "ecb0274d-fc80-4090-99d3-ea05062f95c0",
+        "Type": "Result",
+        "Message": "end-sem",
+        "Timestamp": "2026-05-16 07:14:36",
+        "PriorityScore": 21778895876.0
+    },
+    {
+        "ID": "4e2408a8-b8c1-407a-9c8a-dc93ff8665ab",
+        "Type": "Result",
+        "Message": "project-review",
+        "Timestamp": "2026-05-16 06:13:19",
+        "PriorityScore": 21778892199.0
+    },
+    {
+        "ID": "e0d0bd01-b98c-436f-a8f7-585920e50632",
+        "Type": "Result",
+        "Message": "internal",
+        "Timestamp": "2026-05-16 02:44:03",
+        "PriorityScore": 21778879643.0
+    },
+    {
+        "ID": "d9433187-d64f-4c6d-81e7-02aff8ab0740",
+        "Type": "Result",
+        "Message": "mid-sem",
+        "Timestamp": "2026-05-16 00:42:57",
+        "PriorityScore": 21778872377.0
+    },
+    {
+        "ID": "1f5a3180-217a-4cf4-a522-c3d94848db49",
+        "Type": "Result",
+        "Message": "end-sem",
+        "Timestamp": "2026-05-15 23:42:02",
+        "PriorityScore": 21778868722.0
+    },
+    {
+        "ID": "f7bd4845-f33d-4cc1-b67e-7d78e49eb34d",
+        "Type": "Result",
+        "Message": "mid-sem",
+        "Timestamp": "2026-05-15 19:11:07",
+        "PriorityScore": 21778852467.0
+    }
+]

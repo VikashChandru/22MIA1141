@@ -1,0 +1,179 @@
+# Stage 3
+---
+title: "Stage 3 - Query Optimization"
+author: "Backend Evaluation"
+output: html_document
+---
+
+# Stage 3 — Query Optimization
+
+## Given Query
+
+```sql
+SELECT * FROM notifications
+WHERE studentID = 1042 AND isRead = false
+ORDER BY createdAt DESC;
+Is This Query Accurate?
+
+Yes.
+
+The query correctly fetches all unread notifications for student 1042 and displays the latest notifications first.
+
+However, the query may become slow when the table contains millions of rows.
+
+Why Is This Query Slow?
+
+The table has around:
+
+50,000 students
+5,000,000 notifications
+
+Without a proper index, the database may need to:
+
+Scan a large number of rows
+Filter rows by studentID
+Filter rows by isRead
+Sort the result by createdAt
+Return the final output
+
+This becomes expensive as the table grows.
+
+Main Problem
+
+The query filters using:
+
+studentID = 1042
+AND isRead = false
+
+and sorts using:
+
+ORDER BY createdAt DESC
+
+So the database needs an index that supports both filtering and sorting.
+
+Optimized Index
+CREATE INDEX idx_student_read_created
+ON notifications(studentID, isRead, createdAt DESC);
+Why This Index Works
+
+This composite index helps because it follows the query pattern:
+
+First filters by studentID
+Then filters by isRead
+Then already keeps rows ordered by createdAt DESC
+
+So the database can directly find the matching rows in sorted order.
+
+Optimized Query
+SELECT *
+FROM notifications
+WHERE studentID = 1042
+AND isRead = false
+ORDER BY createdAt DESC
+LIMIT 20;
+Why Add LIMIT?
+
+The original query fetches all unread notifications.
+
+But in a real notification UI, the frontend usually shows only the latest 10, 20, or 50 notifications.
+
+So using LIMIT reduces:
+
+Data transfer
+Memory usage
+Query time
+Server load
+Expected Computation Cost
+Without Index
+O(N)
+
+The database may scan many rows.
+
+If sorting is needed:
+
+O(N log N)
+With Composite Index
+O(log N + K)
+
+where:
+
+K = number of rows returned
+
+This is much faster because the database jumps directly to the matching records.
+
+Is Adding Indexes on Every Column Effective?
+
+No.
+
+Adding indexes on every column is not a good idea.
+
+Why Not Index Every Column?
+
+Too many indexes cause:
+
+Slower insert operations
+Slower update operations
+More disk storage usage
+More memory usage
+Extra maintenance overhead
+Query planner confusion in some cases
+
+Indexes should be created only based on actual query patterns.
+
+Better Indexing Strategy
+
+Create indexes only for frequently used filters and sorting conditions.
+
+Useful indexes:
+
+CREATE INDEX idx_student_read_created
+ON notifications(studentID, isRead, createdAt DESC);
+CREATE INDEX idx_type_created
+ON notifications(notificationType, createdAt DESC);
+Query to Find Students Who Got Placement Notifications in Last 7 Days
+
+The table has a column:
+
+notificationType
+
+with enum values:
+
+Event, Result, Placement
+
+Query:
+
+SELECT DISTINCT studentID
+FROM notifications
+WHERE notificationType = 'Placement'
+AND createdAt >= NOW() - INTERVAL '7 days';
+If Full Notification Details Are Needed
+SELECT *
+FROM notifications
+WHERE notificationType = 'Placement'
+AND createdAt >= NOW() - INTERVAL '7 days'
+ORDER BY createdAt DESC;
+Recommended Index for This Query
+CREATE INDEX idx_notification_type_created
+ON notifications(notificationType, createdAt DESC);
+
+This helps the database quickly find recent placement notifications.
+
+Final Recommendation
+
+Use query-specific composite indexes instead of indexing every column.
+
+For the unread notification API, the best index is:
+
+CREATE INDEX idx_student_read_created
+ON notifications(studentID, isRead, createdAt DESC);
+
+For placement notifications in the last 7 days, the best index is:
+
+CREATE INDEX idx_notification_type_created
+ON notifications(notificationType, createdAt DESC);
+Conclusion
+
+The given query is logically correct but inefficient for large datasets.
+
+With a composite index and pagination, the API becomes much faster and scalable for millions of notifications.
+

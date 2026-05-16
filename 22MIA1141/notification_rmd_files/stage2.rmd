@@ -1,0 +1,216 @@
+# Stage 2
+---
+title: "Stage 2 - Database Design"
+author: "Backend Evaluation"
+output: html_document
+---
+
+# Stage 2 — Database Design
+
+## Objective
+
+Design persistent storage for the campus notification system.
+
+The storage layer should reliably handle:
+
+- Students
+- Notifications
+- Read/unread status
+- Notification type
+- Created timestamp
+- Fast retrieval
+
+---
+
+# Database Choice
+
+I would use **PostgreSQL**.
+
+---
+
+# Why PostgreSQL?
+
+PostgreSQL is suitable because it provides:
+
+- ACID transactions
+- Strong indexing support
+- Reliable relational storage
+- Efficient sorting and filtering
+- Pagination support
+- Good scalability for production systems
+
+---
+
+# Main Tables
+
+## Table 1 — students
+
+| Column | Type | Description |
+|---|---|---|
+| studentID | BIGINT PRIMARY KEY | Unique student ID |
+| name | VARCHAR(100) | Student name |
+| email | VARCHAR(150) | Student email |
+| createdAt | TIMESTAMP | Account creation time |
+
+---
+
+## Table 2 — notifications
+
+| Column | Type | Description |
+|---|---|---|
+| notificationID | UUID PRIMARY KEY | Unique notification ID |
+| studentID | BIGINT | Student receiving notification |
+| notificationType | ENUM | Event, Result, Placement |
+| message | TEXT | Notification content |
+| isRead | BOOLEAN | Read/unread status |
+| createdAt | TIMESTAMP | Notification creation time |
+
+---
+
+# Relationship
+
+One student can have many notifications.
+
+```text
+students (1) -------- (many) notifications
+SQL Schema
+CREATE TYPE notification_type AS ENUM ('Event', 'Result', 'Placement');
+
+CREATE TABLE students (
+    studentID BIGINT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) UNIQUE NOT NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE notifications (
+    notificationID UUID PRIMARY KEY,
+    studentID BIGINT NOT NULL,
+    notificationType notification_type NOT NULL,
+    message TEXT NOT NULL,
+    isRead BOOLEAN DEFAULT false,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_student
+        FOREIGN KEY (studentID)
+        REFERENCES students(studentID)
+);
+Recommended Indexes
+Index for unread notification fetching
+CREATE INDEX idx_student_read_created
+ON notifications(studentID, isRead, createdAt DESC);
+
+This helps queries that fetch unread notifications for a particular student.
+
+Index for notification type filtering
+CREATE INDEX idx_notification_type_created
+ON notifications(notificationType, createdAt DESC);
+
+This helps queries like fetching placement notifications from the last few days.
+
+Example Queries
+Fetch unread notifications of a student
+SELECT *
+FROM notifications
+WHERE studentID = 1042
+AND isRead = false
+ORDER BY createdAt DESC
+LIMIT 20;
+Mark a notification as read
+UPDATE notifications
+SET isRead = true
+WHERE notificationID = '550e8400-e29b-41d4-a716-446655440000';
+Mark all notifications as read for a student
+UPDATE notifications
+SET isRead = true
+WHERE studentID = 1042
+AND isRead = false;
+Insert a new notification
+INSERT INTO notifications (
+    notificationID,
+    studentID,
+    notificationType,
+    message,
+    isRead
+)
+VALUES (
+    gen_random_uuid(),
+    1042,
+    'Placement',
+    'Microsoft test scheduled tomorrow',
+    false
+);
+Fetch placement notifications from last 7 days
+SELECT *
+FROM notifications
+WHERE notificationType = 'Placement'
+AND createdAt >= NOW() - INTERVAL '7 days'
+ORDER BY createdAt DESC;
+Problems as Data Volume Increases
+
+As the number of students and notifications increases, the following problems may occur:
+
+Queries may become slow.
+Sorting millions of notifications may be expensive.
+The database may face high read traffic.
+Storage usage will increase.
+Insert operations may slow down if too many indexes exist.
+Page-load notification fetching can overload the database.
+Solutions
+1. Composite Indexing
+
+Use indexes based on frequent query patterns.
+
+Example:
+
+CREATE INDEX idx_student_read_created
+ON notifications(studentID, isRead, createdAt DESC);
+2. Pagination
+
+Do not fetch all notifications at once.
+
+Use:
+
+LIMIT 20 OFFSET 0;
+
+or cursor-based pagination for better performance.
+
+3. Redis Cache
+
+Store recent notifications in Redis to reduce repeated database reads.
+
+4. Table Partitioning
+
+Partition the notifications table by date, such as monthly partitions.
+
+This reduces scan size for time-based queries.
+
+5. Read Replicas
+
+Use read replicas for notification fetching APIs so the primary database handles writes.
+
+Why Not Add Indexes on Every Column?
+
+Adding indexes on every column is not a good idea.
+
+Too many indexes cause:
+
+Slower inserts
+Slower updates
+More storage usage
+More maintenance overhead
+
+Indexes should be created only for columns used frequently in filtering, sorting, or joining.
+
+Conclusion
+
+PostgreSQL is a suitable database choice for the notification system because it provides reliability, indexing, transactions, and scalability.
+
+The proposed schema supports:
+
+Notification storage
+Student-wise retrieval
+Read/unread tracking
+Type-based filtering
+Efficient query performance
+

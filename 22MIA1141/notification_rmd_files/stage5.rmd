@@ -1,0 +1,289 @@
+# Stage 5
+---
+title: "Stage 5 - Reliable Notify-All Design"
+author: "Backend Evaluation"
+output: html_document
+---
+
+# Stage 5 — Reliable Notify-All Design
+
+## Given Pseudocode
+
+```python
+function notify_all(student_ids: array, message: string):
+    for student_id in student_ids:
+        send_email(student_id, message)
+        save_to_db(student_id, message)
+        push_to_app(student_id, message)
+Problem Scenario
+
+During placement season, HR clicks Notify All.
+
+The system must send:
+
+Email notification
+In-app notification
+
+to around 50,000 students.
+
+Shortcomings of Current Implementation
+1. Sequential Processing
+
+The loop processes one student at a time.
+
+This is very slow for 50,000 students.
+
+2. External API Dependency
+
+send_email() depends on an external email service.
+
+If the email service is slow, the entire process becomes slow.
+
+3. Failure Stops the Flow
+
+If send_email() fails midway, later students may not receive notifications.
+
+4. No Retry Mechanism
+
+If 200 emails fail, there is no automatic retry system.
+
+5. No Failure Tracking
+
+The system does not record which students failed.
+
+So it is hard to retry only failed students.
+
+6. Poor Scalability
+
+The current design will not handle large-scale notification delivery efficiently.
+
+What If 200 Emails Fail?
+
+If email delivery fails for 200 students:
+
+The failed student IDs should be recorded.
+Failed tasks should be sent to a retry queue.
+The system should retry delivery automatically.
+If retries keep failing, tasks should move to a dead-letter queue.
+Logs should capture the failure reason.
+Should Save to DB and Send Email Happen Together?
+
+No.
+
+They should not be tightly coupled.
+
+Why?
+
+Saving to DB is an internal operation.
+
+Sending email is an external operation.
+
+External services can fail due to:
+
+Network issues
+Rate limits
+Email provider downtime
+Timeout errors
+
+So the system should first save the notification in the database, then send email asynchronously.
+
+Better Design
+
+Use an asynchronous queue-based architecture.
+
+Components
+PostgreSQL database
+Message queue
+Background workers
+Retry queue
+Dead-letter queue
+Logging middleware
+WebSocket service
+
+Example queue tools:
+
+RabbitMQ
+Kafka
+Redis Queue
+Celery
+Improved Flow
+HR clicks Notify All
+        |
+        v
+Backend receives request
+        |
+        v
+Save notifications in database
+        |
+        v
+Publish delivery tasks to queue
+        |
+        v
+Workers consume tasks
+        |
+        v
+Send email + push in-app notification
+        |
+        v
+Retry failed tasks
+Revised Pseudocode
+function notify_all(student_ids, message):
+
+    notification_batch_id = create_notification_batch(message)
+
+    for student_id in student_ids:
+
+        notification_id = save_to_db(
+            student_id = student_id,
+            message = message,
+            status = "PENDING",
+            batch_id = notification_batch_id
+        )
+
+        queue.publish({
+            "notification_id": notification_id,
+            "student_id": student_id,
+            "message": message,
+            "retry_count": 0
+        })
+
+    Log("backend", "info", "service", "Notification batch queued successfully")
+Worker Pseudocode
+function notification_worker():
+
+    while True:
+
+        task = queue.consume()
+
+        try:
+            send_email(task.student_id, task.message)
+
+            push_to_app(task.student_id, task.message)
+
+            update_notification_status(
+                notification_id = task.notification_id,
+                status = "DELIVERED"
+            )
+
+            Log("backend", "info", "service", "Notification delivered successfully")
+
+        except Exception as error:
+
+            task.retry_count += 1
+
+            if task.retry_count <= 3:
+
+                retry_queue.publish(task)
+
+                Log("backend", "warn", "service", "Notification retry scheduled")
+
+            else:
+
+                dead_letter_queue.publish(task)
+
+                update_notification_status(
+                    notification_id = task.notification_id,
+                    status = "FAILED"
+                )
+
+                Log("backend", "error", "service", str(error))
+Why This Is Better
+1. Faster
+
+Main API only saves and queues tasks.
+
+Email sending happens in background.
+
+2. Reliable
+
+Failed tasks are retried automatically.
+
+3. Scalable
+
+Multiple workers can process notifications in parallel.
+
+4. Observable
+
+Every failure and success can be logged.
+
+5. Recoverable
+
+Failed emails can be retried later without reprocessing all students.
+
+Handling 200 Failed Emails
+
+If 200 emails fail:
+
+They remain marked as FAILED or RETRY_PENDING.
+Retry workers process them again.
+Logs store failure reasons.
+Admin can view failed notification delivery status.
+Dead-letter queue stores permanently failed tasks.
+Database Status Tracking
+
+Add a delivery status column.
+
+ALTER TABLE notifications
+ADD COLUMN deliveryStatus VARCHAR(30) DEFAULT 'PENDING';
+
+Possible values:
+
+PENDING
+DELIVERED
+RETRY_PENDING
+FAILED
+Should Email and In-App Push Be One Task?
+
+It is better to separate them.
+
+Reason
+
+Email and in-app push have different failure reasons.
+
+Example:
+
+Email may fail due to SMTP issue.
+In-app push may fail because student is offline.
+
+So separate tasks allow independent retries.
+
+Final Recommended Architecture
+Backend API
+   |
+   | saves notification
+   v
+PostgreSQL
+   |
+   | publishes message
+   v
+Message Queue
+   |
+   v
+Email Worker        In-App Worker
+   |                     |
+   v                     v
+Email Service        WebSocket Service
+Logging Strategy
+
+Examples:
+
+Log("backend", "info", "service", "Notify-all request received")
+
+Log("backend", "info", "repository", "Notification saved to database")
+
+Log("backend", "warn", "service", "Email delivery retry scheduled")
+
+Log("backend", "error", "service", "Email delivery failed after retries")
+Conclusion
+
+The original implementation is simple but not reliable or scalable.
+
+A queue-based asynchronous architecture is better because it provides:
+
+Faster processing
+Automatic retries
+Failure tracking
+Parallel processing
+Better fault tolerance
+Better logging and monitoring
+

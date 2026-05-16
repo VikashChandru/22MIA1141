@@ -1,0 +1,200 @@
+# Stage 4
+
+---
+title: "Stage 4 - Performance Improvement"
+author: "Backend Evaluation"
+output: html_document
+---
+
+# Stage 4 — Performance Improvement
+
+## Problem
+
+Notifications are being fetched on every page load for every student.
+
+This causes:
+
+- High database load
+- Slow response time
+- Poor user experience
+- Repeated duplicate queries
+- Unnecessary server traffic
+
+---
+
+# Main Issue
+
+If 50,000 students open pages frequently, the backend repeatedly hits the database even when notifications have not changed.
+
+This is inefficient.
+
+---
+
+# Solution 1 — Redis Caching
+
+Store recent notifications in Redis.
+
+## Flow
+
+1. Student requests notifications.
+2. Backend checks Redis first.
+3. If data exists, return from Redis.
+4. If not, fetch from database.
+5. Store result in Redis for future requests.
+
+## Advantages
+
+- Very fast response
+- Reduces database load
+- Good for frequently accessed data
+
+## Tradeoffs
+
+- Extra infrastructure
+- Cache invalidation complexity
+- Data may become slightly stale
+
+---
+
+# Solution 2 — Pagination
+
+Instead of fetching all notifications, fetch only a small batch.
+
+## Example
+
+```http
+GET /api/v1/notifications?page=1&limit=20
+Advantages
+Less memory usage
+Faster response
+Less network transfer
+Tradeoffs
+Multiple requests needed for older notifications
+Offset pagination can become slow for very deep pages
+Solution 3 — Cursor-Based Pagination
+
+Instead of using page numbers, use the last notification timestamp or ID.
+
+Example
+GET /api/v1/notifications?limit=20&cursor=2026-05-12T10:20:00Z
+Advantages
+Faster than offset pagination
+Better for large datasets
+Works well with indexes
+Tradeoffs
+Slightly more complex frontend logic
+Solution 4 — WebSockets
+
+Use WebSockets to push new notifications in real time.
+
+Flow
+Student logs in.
+Frontend opens WebSocket connection.
+Backend pushes new notifications instantly.
+Frontend updates notification UI without reloading.
+Advantages
+No repeated polling
+Real-time updates
+Better user experience
+Tradeoffs
+Persistent connections consume memory
+Harder to scale across multiple servers
+Needs connection management
+Solution 5 — Lazy Loading
+
+Fetch notifications only when the student opens the notification panel.
+
+Advantages
+Avoids unnecessary API calls
+Reduces backend traffic
+Simple to implement
+Tradeoffs
+Slight delay when opening notification panel
+Solution 6 — Read Replicas
+
+Use database read replicas for notification fetch APIs.
+
+Advantages
+Reduces load on primary database
+Improves read scalability
+Primary DB can focus on writes
+Tradeoffs
+Replication lag
+More infrastructure cost
+Solution 7 — Rate Limiting
+
+Limit how frequently a student can request notifications.
+
+Example
+Maximum 1 request per 10 seconds per student
+Advantages
+Prevents abuse
+Reduces repeated requests
+Tradeoffs
+Too strict limits may affect user experience
+Recommended Final Architecture
+
+The best approach is a combination of:
+
+Redis cache for recent notifications
+Cursor-based pagination
+WebSockets for real-time delivery
+Lazy loading in frontend
+Database indexes
+Read replicas for scaling
+Optimized Flow
+Frontend
+   |
+   | opens notification panel
+   v
+Backend API
+   |
+   | checks Redis cache
+   v
+If cache hit → return cached notifications
+   |
+If cache miss
+   v
+PostgreSQL indexed query
+   |
+   v
+Store result in Redis
+   |
+   v
+Return response to frontend
+Real-Time Flow
+New notification created
+        |
+        v
+Save notification in database
+        |
+        v
+Publish event to WebSocket server
+        |
+        v
+Push notification to connected student
+Logging Strategy
+
+Important operations should be logged:
+
+Log("backend", "info", "cache", "Notification cache hit")
+
+Log("backend", "warn", "cache", "Notification cache miss")
+
+Log("backend", "error", "db", "Failed to fetch notifications")
+
+Log("backend", "info", "service", "WebSocket notification pushed")
+Conclusion
+
+Fetching notifications on every page load directly from the database is inefficient.
+
+A scalable system should use:
+
+Redis caching
+Cursor-based pagination
+WebSockets
+Lazy loading
+Read replicas
+Proper indexing
+
+This reduces database pressure and improves the student experience.
